@@ -1,0 +1,50 @@
+{
+  "name": "mindfulness-cli",
+  "version": "0.1.0",
+  "description": "A mindfulness bell for your terminal: it rings on your schedule and asks you to pick one of your own routines.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "mindfulness-cli": "dist/cli.js",
+    "mindful": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LiryzLLC/mindfulness-cli.git"
+  },
+  "keywords": [
+    "mindfulness",
+    "bell",
+    "terminal",
+    "cli",
+    "tui",
+    "routine",
+    "focus"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "node dist/cli.js",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "ink": "^8.0.0",
+    "node-notifier": "^12.1.0",
+    "react": "^19.3.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "ink-testing-library": "^4.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
