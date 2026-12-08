@@ -1,13 +1,6 @@
 # Contributing
 
-Thank you for your interest. The project is at the planning stage, so the most useful help right now is feedback on the phase issues.
-
-## How the work is organized
-
-The work follows eight phases: requirements definition, planning, external design, internal design, implementation, testing, release and evaluation. Version 0.1 has one root issue (#1) that holds the requirements and, after the release, the evaluation. Each phase in between is a sub-issue of it. All of them carry the `phase` label.
-
-- **Requirements and design** are discussed and decided in the phase issues.
-- **Code** starts once the design phases are agreed.
+Thank you for your interest. The work for each version is tracked in one root issue and its sub-issues. For version 0.1 that is #1. Start there.
 
 ## Ways to help
 
