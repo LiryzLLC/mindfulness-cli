@@ -15,7 +15,7 @@ Waiting between bells:
 
  10:00  ✓ Reset      3/3 tasks   "writing the scheduler tests"
  10:30  » skipped
- 11:00  ✓ Stretch    2/2 tasks
+ 11:00  ✓ Exercise   2/2 tasks
 
  next bell 11:30 (in 12 min) · today: 2 done, 1 skipped
  > _                                              type / for commands
@@ -27,8 +27,8 @@ When the bell rings:
  ┌ 11:30  Bell ──────────────────────────────────────────────┐
  │  Pick a routine                                            │
  │  ❯ Reset      breathe · check plan · log                   │
- │    Stretch    stand up · shoulders                         │
- │    Water      drink a glass                                │
+ │    Exercise   10 push-ups · 10 sit-ups                     │
+ │    Hydration  drink a glass of water                       │
  │                                                            │
  │  enter pick    s snooze 5 min    x skip                    │
  └────────────────────────────────────────────────────────────┘
