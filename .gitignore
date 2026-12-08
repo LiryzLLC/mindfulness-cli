@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+dist/
+*.log
+
+# Markdown files are part of this project, even if a personal global
+# gitignore excludes them.
+!*.md
