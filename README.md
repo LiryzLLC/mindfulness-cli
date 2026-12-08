@@ -34,16 +34,6 @@ When the bell rings:
  └────────────────────────────────────────────────────────────┘
 ```
 
-## Planned for version 0.1
-
-- A bell on a fixed interval, or at fixed minutes of each hour (for example :25 and :55).
-- Active hours, so the bell stays quiet outside them.
-- Your own routines, each a short list of tasks.
-- Pick a routine, snooze, or skip.
-- A desktop notification and an optional sound when the bell rings.
-- A local history of every bell, with a daily summary.
-- No account, no network use. Config and history are plain files on your computer.
-
 ## How this project is run
 
 The work follows eight phases. Version 0.1 has one root issue, [#1](../../issues/1). It holds the requirements and, after the release, the evaluation. Every other phase is a sub-issue of it:
