@@ -6,8 +6,18 @@ Thank you for your interest. The work for each version is tracked in one root is
 
 - Comment on a phase issue: a missing requirement, an unclear screen, a better default.
 - Open a new issue for a bug or an idea. Please search first.
-- Once code exists, pick an issue labelled `good first issue`.
+- Pick an issue labelled `good first issue`.
 - Try the app on your operating system and report how the notification and the sound behave. Checks on Windows and Linux are especially welcome.
+
+## Working on the code
+
+You need Node.js 22 or newer.
+
+```bash
+npm install
+npm test
+npm run typecheck
+```
 
 ## Pull requests
 
