@@ -2,7 +2,9 @@
 
 A mindfulness bell for your terminal. It rings on your schedule and asks you to pick one of your own routines.
 
-> **Status: in development.** Version 0.1 is the first release.
+It works offline, needs no account, and keeps your config and history in plain files on your computer. See [CHANGELOG.md](CHANGELOG.md) for what each version adds.
+
+![mindfulness-cli: init, a bell, the Reset routine with a log line, and the day's summary](docs/demo.gif)
 
 ## Install
 
@@ -10,11 +12,35 @@ You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
 npm install -g mindfulness-cli
-mindful init
-mindful
 ```
 
 `mindful` and `mindfulness-cli` are the same command. To try it without installing, run `npx mindfulness-cli`.
+
+## Quick start
+
+1. Create the config. It comes with two example routines:
+
+   ```bash
+   mindful init
+   ```
+
+2. Edit `~/.mindfulness-cli/config.yaml`: your active hours, the schedule (`every: 30` or `at: [25, 55]`), the sound and your routines. The comments in the file explain each setting.
+3. Start the app and leave its terminal tab open:
+
+   ```bash
+   mindful
+   ```
+
+   When the bell rings, pick a routine with `↑` `↓` and `enter`, snooze with `s` or skip with `x`. Type `/help` for the commands, for example `/log` to write down what you are doing.
+4. See a day's history:
+
+   ```bash
+   mindful --summarize yesterday
+   ```
+
+5. Optional: open the app at login with `mindful autostart on`.
+
+The history is saved in `~/.mindfulness-cli/history.jsonl`. Set `MINDFULNESS_CLI_HOME` to keep both files in another folder.
 
 ## Run it from source
 
@@ -37,6 +63,10 @@ The project is built in the open. The issues are the single source of truth:
 - Requirements and the list of phases: [#1](../../issues/1)
 - Decisions, including the framework: [#2](../../issues/2)
 - What the app looks like: [#3](../../issues/3)
+
+## Support
+
+mindfulness-cli is free and open source. If it helps you, you can [buy the maintainers a coffee](https://buymeacoffee.com/liryz).
 
 ## Contributing
 

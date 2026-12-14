@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "A mindfulness bell for your terminal: it rings on your schedule and asks you to pick one of your own routines.",
   "license": "MIT",
+  "funding": "https://buymeacoffee.com/liryz",
   "type": "module",
   "bin": {
     "mindfulness-cli": "dist/cli.js",
