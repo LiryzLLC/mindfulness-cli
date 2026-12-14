@@ -45,7 +45,7 @@ const yesterday: BellRecord = {
 };
 
 describe('history file', () => {
-  it('T11: keeps every bell across restarts', () => {
+  it('keeps every bell across restarts', () => {
     const file = tempFile();
     expect(readRecords(file)).toEqual([]);
     appendRecord(file, done);
@@ -70,7 +70,7 @@ describe('history file', () => {
     });
   });
 
-  it('T12: a half-written last line does not lose earlier bells', () => {
+  it('a half-written last line does not lose earlier bells', () => {
     const file = tempFile();
     appendRecord(file, done);
     appendRecord(file, skipped);
@@ -82,7 +82,7 @@ describe('history file', () => {
 describe('summary', () => {
   const all = [yesterday, done, skipped, snoozed];
 
-  it('T13: counts the bells of one day', () => {
+  it('counts the bells of one day', () => {
     const today = recordsOn(all, local(8, 23));
     expect(today).toEqual([done, skipped, snoozed]);
     expect(countRecords(today)).toEqual({
@@ -95,7 +95,7 @@ describe('summary', () => {
     expect(countRecords(recordsOn(all, local(7, 1))).routines).toEqual({ Exercise: 1 });
   });
 
-  it('T13: reads the DATE argument', () => {
+  it('reads the DATE argument', () => {
     const now = local(8, 12);
     expect(parseDay(undefined, now)).toEqual(local(8, 0));
     expect(parseDay('today', now)).toEqual(local(8, 0));
@@ -118,5 +118,10 @@ describe('summary', () => {
     expect(text).toContain('bells: 3 · done 1 · skipped 1 · snoozed 1');
     expect(text).toContain('routines: Reset 1');
     expect(summaryText(local(6, 0), [])).toBe('No bells recorded on 2026-12-06.');
+  });
+
+  it('keeps a note from /log on one history line', () => {
+    const note = { ...done, routine: 'Log', tasksDone: 1, tasksTotal: 1, log: 'reading\nmail' };
+    expect(recordLine(note)).toBe('10:00  ✓ Log        1/1 tasks   "reading / mail"');
   });
 });

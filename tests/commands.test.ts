@@ -28,10 +28,18 @@ describe('init', () => {
     expect(second.out).toContain('already exists');
     expect(loadConfig(file).routines[0]?.name).toBe('Mine');
   });
+
+  it('says why the config could not be created, with exit code 1', () => {
+    const blocker = path.join(tempDir(), 'not-a-folder');
+    fs.writeFileSync(blocker, '');
+    const result = initCommand(path.join(blocker, 'config.yaml'));
+    expect(result.code).toBe(1);
+    expect(result.out).toContain(`Could not create the config at ${path.join(blocker, 'config.yaml')}: `);
+  });
 });
 
 describe('--summarize', () => {
-  it('T13: prints the summary of the chosen day', () => {
+  it('prints the summary of the chosen day', () => {
     const file = path.join(tempDir(), 'history.jsonl');
     const now = new Date(2026, 11, 8, 12, 0);
     appendRecord(file, { time: toLocalIso(new Date(2026, 11, 7, 15, 0)), response: 'skipped' });
@@ -51,6 +59,13 @@ describe('--summarize', () => {
     expect(bad.code).toBe(2);
     expect(bad.out).toContain('Cannot read the date');
   });
+
+  it('says why the history could not be read, with exit code 1', () => {
+    const folder = tempDir();
+    const result = summarizeCommand(folder, undefined, new Date(2026, 11, 8, 12, 0));
+    expect(result.code).toBe(1);
+    expect(result.out).toContain(`Could not read the history file ${folder}: `);
+  });
 });
 
 describe('autostart', () => {
@@ -62,7 +77,7 @@ describe('autostart', () => {
     env: {},
   };
 
-  it('T14: macOS opens a terminal window at login', () => {
+  it('macOS opens a terminal window at login', () => {
     const files = autostartFiles({ ...base, platform: 'darwin' });
     expect(files.map((file) => file.path)).toEqual([
       '/home/sam/.mindfulness-cli/start.command',
@@ -76,7 +91,7 @@ describe('autostart', () => {
     expect(files[1]?.content).toContain('<string>/home/sam/.mindfulness-cli/start.command</string>');
   });
 
-  it('T14: Windows uses the Startup folder', () => {
+  it('Windows uses the Startup folder', () => {
     const files = autostartFiles({
       platform: 'win32',
       home: 'C:\\Users\\sam',
@@ -94,7 +109,7 @@ describe('autostart', () => {
     );
   });
 
-  it('T14: Linux uses an autostart entry that opens a terminal', () => {
+  it('Linux uses an autostart entry that opens a terminal', () => {
     const files = autostartFiles({ ...base, platform: 'linux' });
     expect(files[0]?.path).toBe('/home/sam/.config/autostart/mindfulness-cli.desktop');
     expect(files[0]?.content).toContain('Terminal=true');
@@ -103,10 +118,9 @@ describe('autostart', () => {
     );
   });
 
-  it('T14: turns start on login on and off', () => {
-    const home = tempDir();
-    // Use this computer's own path style, so that the files can really be written.
-    const context: AutostartContext = {
+  // Use this computer's own path style, so that the files can really be written.
+  function localContext(home: string): AutostartContext {
+    return {
       platform: process.platform === 'win32' ? 'win32' : 'linux',
       home,
       appHome: path.join(home, '.mindfulness-cli'),
@@ -114,6 +128,10 @@ describe('autostart', () => {
       cliPath: path.join(home, 'cli.js'),
       env: {},
     };
+  }
+
+  it('turns start on login on and off', () => {
+    const context = localContext(tempDir());
 
     expect(autostartCommand('status', context).out).toBe('Start on login is off.');
     expect(autostartCommand('on', context).code).toBe(0);
@@ -124,5 +142,19 @@ describe('autostart', () => {
     expect(autostartEnabled(context)).toBe(false);
     expect(autostartCommand('off', context).out).toBe('Start on login was already off.');
     expect(autostartCommand('sometimes', context).code).toBe(2);
+  });
+
+  it('says why start on login could not be turned on or off, with exit code 1', () => {
+    const blocker = path.join(tempDir(), 'not-a-folder');
+    fs.writeFileSync(blocker, '');
+    const on = autostartCommand('on', localContext(blocker));
+    expect(on.code).toBe(1);
+    expect(on.out).toContain('Could not turn start on login on: ');
+
+    const context = localContext(tempDir());
+    for (const file of autostartFiles(context)) fs.mkdirSync(file.path, { recursive: true });
+    const off = autostartCommand('off', context);
+    expect(off.code).toBe(1);
+    expect(off.out).toContain('Could not turn start on login off: ');
   });
 });

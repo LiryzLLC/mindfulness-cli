@@ -28,6 +28,8 @@ routines:
 
 const ENTER = '\r';
 const DOWN = '\u001B[B';
+const ESC = '\u001B';
+const CTRL_S = '\u0013';
 
 function wait(ms = 60): Promise<void> {
   return new Promise((done) => setTimeout(done, ms));
@@ -44,12 +46,14 @@ function start(hours: number, minutes: number, seconds = 0) {
   const historyFile = path.join(dir, 'history.jsonl');
   let clock = new Date(2026, 11, 8, hours, minutes, seconds);
   const rings: Bell[] = [];
+  const opened: string[] = [];
   const app = render(
     <App
       config={config}
       configFile={path.join(dir, 'config.yaml')}
       historyFile={historyFile}
       ring={(bell) => rings.push(bell)}
+      openFile={(file) => opened.push(file)}
       now={() => clock}
       tickMs={10}
     />,
@@ -57,6 +61,8 @@ function start(hours: number, minutes: number, seconds = 0) {
   cleanups.push(() => app.unmount());
   return {
     rings,
+    opened,
+    configFile: path.join(dir, 'config.yaml'),
     historyFile,
     frame: () => app.lastFrame() ?? '',
     setClock: async (h: number, m: number, s = 0) => {
@@ -80,7 +86,7 @@ describe('App', () => {
     expect(app.rings).toHaveLength(0);
   });
 
-  it('T1: rings once, and a picked routine is saved with its log line', async () => {
+  it('rings once, and a picked routine is saved with its log line', async () => {
     const app = start(10, 59, 30);
     await app.setClock(11, 0, 1);
     expect(app.frame()).toContain('11:00  Bell');
@@ -115,7 +121,7 @@ describe('App', () => {
     expect(app.rings).toHaveLength(1);
   });
 
-  it('T7: skip is saved and the next bell comes at the regular time', async () => {
+  it('skip is saved and the next bell comes at the regular time', async () => {
     const app = start(10, 59, 30);
     await app.setClock(11, 0);
     await app.press('x');
@@ -124,7 +130,7 @@ describe('App', () => {
     expect(app.frame()).toContain('next bell 11:30');
   });
 
-  it('T6: snooze brings the bell back after the snooze time', async () => {
+  it('snooze brings the bell back after the snooze time', async () => {
     const app = start(10, 59, 30);
     await app.setClock(11, 0);
     await app.press('s');
@@ -151,7 +157,7 @@ describe('App', () => {
     ]);
   });
 
-  it('T9: one bell after the computer slept through three', async () => {
+  it('one bell after the computer slept through three', async () => {
     const app = start(10, 1);
     await app.setClock(11, 40);
     expect(app.frame()).toContain('11:40  Bell');
@@ -189,7 +195,119 @@ describe('App', () => {
     expect(app.frame()).toContain('next bell 11:10');
   });
 
-  it('T11: shows the bells of today again after a restart', async () => {
+  it('saves text typed without a slash as a log, with no reply', async () => {
+    const app = start(10, 48);
+    await app.press('reading mail');
+    await app.press(ENTER);
+    expect(readRecords(app.historyFile)).toEqual([
+      {
+        time: expect.stringContaining('2026-12-08T10:48:00'),
+        response: 'done',
+        routine: 'Log',
+        tasksDone: 1,
+        tasksTotal: 1,
+        log: 'reading mail',
+      },
+    ]);
+    expect(app.frame()).toContain('10:48  ✓ Log        1/1 tasks   "reading mail"');
+    expect(app.frame()).not.toContain('Type / for commands, for example');
+  });
+
+  it('runs a command only when it starts with a slash', async () => {
+    const app = start(10, 48);
+    await app.press('routines');
+    await app.press(ENTER);
+    expect(app.frame()).not.toContain('Reset: Three slow breaths');
+    expect(readRecords(app.historyFile)).toMatchObject([{ routine: 'Log', log: 'routines' }]);
+
+    await app.press('/routines');
+    await app.press(ENTER);
+    expect(app.frame()).toContain('Reset: Three slow breaths');
+  });
+
+  it('/config opens the config file', async () => {
+    const app = start(10, 48);
+    await app.press('/config');
+    await app.press(ENTER);
+    expect(app.opened).toEqual([app.configFile]);
+    expect(app.frame()).toContain('Changes take effect after a restart.');
+  });
+
+  it('creates an empty history file when it starts', async () => {
+    const app = start(10, 48);
+    await wait();
+    expect(fs.readFileSync(app.historyFile, 'utf8')).toBe('');
+  });
+
+  it('/log opens a nano-style screen and saves the lines', async () => {
+    const app = start(10, 48);
+    await app.press('/log');
+    await app.press(ENTER);
+    expect(app.frame()).toContain('10:48  Log');
+    expect(app.frame()).toContain('What am I doing right now?');
+    expect(app.frame()).toContain('^S save');
+
+    await app.press('reading mail');
+    await app.press(ENTER);
+    await app.press('then the review!');
+    await app.press('\u007F');
+    expect(app.frame()).toContain('then the review_');
+    await app.press(CTRL_S);
+
+    expect(readRecords(app.historyFile)).toEqual([
+      {
+        time: expect.stringContaining('2026-12-08T10:48:00'),
+        response: 'done',
+        routine: 'Log',
+        tasksDone: 1,
+        tasksTotal: 1,
+        log: 'reading mail\nthen the review',
+      },
+    ]);
+    expect(app.frame()).toContain('10:48  ✓ Log        1/1 tasks   "reading mail / then the');
+    expect(app.frame()).toContain('today: 1 done, 0 skipped');
+  });
+
+  it('esc leaves /log without saving, and an empty log is not saved', async () => {
+    const app = start(10, 48);
+    await app.press('/log');
+    await app.press(ENTER);
+    await app.press('draft');
+    await app.press(ESC);
+    expect(app.frame()).not.toContain('10:48  Log');
+    expect(app.frame()).toContain('next bell 11:00');
+
+    await app.press('/log');
+    await app.press(ENTER);
+    await app.press(CTRL_S);
+    expect(app.frame()).toContain('Nothing was written, so the log was not saved.');
+    expect(readRecords(app.historyFile)).toEqual([]);
+  });
+
+  it('a bell that comes due while writing a log rings after the log is saved', async () => {
+    const app = start(10, 59, 30);
+    await app.press('/log');
+    await app.press(ENTER);
+    await app.press('focused');
+    await app.setClock(11, 0, 1);
+    expect(app.frame()).toContain('focused_');
+    expect(app.rings).toHaveLength(0);
+
+    await app.press(CTRL_S);
+    await wait();
+    expect(app.frame()).toContain('11:00  Bell');
+    expect(app.rings).toHaveLength(1);
+  });
+
+  it('/log waits until the ringing bell is answered', async () => {
+    const app = start(10, 59, 30);
+    await app.setClock(11, 0);
+    await app.press('/log');
+    await app.press(ENTER);
+    expect(app.frame()).toContain('Answer the bell first, then use /log.');
+  });
+
+  it('shows the bells of today again after a restart', async () => {
     const first = start(10, 59, 30);
     await first.setClock(11, 0);
     await first.press('x');

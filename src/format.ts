@@ -45,7 +45,8 @@ export function recordLine(record: BellRecord): string {
   }
   const name = (record.routine ?? '').padEnd(10);
   const tasks = `${record.tasksDone ?? 0}/${record.tasksTotal ?? 0} tasks`;
-  const log = record.log ? `   "${record.log}"` : '';
+  // A note from /log can have several lines; keep the history line on one line.
+  const log = record.log ? `   "${record.log.split('\n').join(' / ')}"` : '';
   return `${time}  ✓ ${name} ${tasks}${log}`;
 }
 

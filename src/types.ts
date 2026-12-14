@@ -35,11 +35,12 @@ export interface Config {
 
 export type BellResponse = 'done' | 'skipped' | 'snoozed';
 
-/** One line of the history file. */
+/** One line of the history file: a bell, or a note written with /log (saved as done). */
 export interface BellRecord {
   /** Local time with offset, for example 2026-12-08T11:30:00+09:00. */
   time: string;
   response: BellResponse;
+  /** The routine that was done, for example "Exercise". A note written with /log uses "Log". */
   routine?: string;
   tasksDone?: number;
   tasksTotal?: number;

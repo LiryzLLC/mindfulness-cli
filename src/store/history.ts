@@ -63,6 +63,12 @@ export function appendRecord(file: string, record: BellRecord): void {
   fs.appendFileSync(file, toLine(record) + '\n', 'utf8');
 }
 
+/** Creates an empty history file if there is none, so it exists before the first bell. */
+export function ensureHistoryFile(file: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.closeSync(fs.openSync(file, 'a'));
+}
+
 /** Reads the history. Lines that cannot be read are left out. */
 export function readRecords(file: string): BellRecord[] {
   let text: string;

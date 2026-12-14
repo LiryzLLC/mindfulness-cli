@@ -2,11 +2,21 @@
 
 A mindfulness bell for your terminal. It rings on your schedule and asks you to pick one of your own routines.
 
-> **Status: in development.** Version 0.1 is not on npm yet. You can run it from source.
+> **Status: in development.** Version 0.1 is the first release.
 
-## Run it from source
+## Install
 
 You need [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+npm install -g mindfulness-cli
+mindful init
+mindful
+```
+
+`mindful` and `mindfulness-cli` are the same command. To try it without installing, run `npx mindfulness-cli`.
+
+## Run it from source
 
 ```bash
 git clone https://github.com/LiryzLLC/mindfulness-cli.git
@@ -15,6 +25,7 @@ npm install
 npm run build
 node dist/cli.js init
 node dist/cli.js
+
 ```
 
 `init` creates the config file and prints where it is. The file explains each setting in its comments. `node dist/cli.js --help` lists the commands.

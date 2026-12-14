@@ -89,6 +89,24 @@ const systemDeps: NotifierDeps = {
   },
 };
 
+/** The program that opens a file in the app the operating system uses for it. */
+export function openCommand(file: string, platform: NodeJS.Platform): { file: string; args: string[] } {
+  if (platform === 'darwin') return { file: 'open', args: [file] };
+  // The empty argument is the window title that `start` expects before the file.
+  if (platform === 'win32') return { file: 'cmd', args: ['/c', 'start', '', file] };
+  return { file: 'xdg-open', args: [file] };
+}
+
+/** Opens a file, for example the config, in its default app. Never throws. */
+export function openFile(file: string, deps: NotifierDeps = systemDeps): void {
+  const command = openCommand(file, deps.platform);
+  try {
+    deps.run(command.file, command.args);
+  } catch {
+    // The path is also shown on screen, so the user can open it by hand.
+  }
+}
+
 /** Sends the desktop notification and plays the sound. Never throws. */
 export function ringBell(bell: Bell, deps: NotifierDeps = systemDeps): void {
   const plan = soundPlan(bell.sound, deps.platform);

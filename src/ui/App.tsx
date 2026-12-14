@@ -11,9 +11,16 @@ import {
   upcoming,
   type EngineState,
 } from '../scheduler.js';
-import { appendRecord, readRecords, recordsOn, toLocalIso } from '../store/history.js';
+import {
+  appendRecord,
+  ensureHistoryFile,
+  readRecords,
+  recordsOn,
+  toLocalIso,
+} from '../store/history.js';
 import type { BellRecord, Config, Routine } from '../types.js';
 import { BellCard, RoutineCard, WIDTH } from './cards.js';
+import { LogEditor } from './LogEditor.js';
 
 export interface AppProps {
   config: Config;
@@ -21,6 +28,8 @@ export interface AppProps {
   historyFile: string;
   /** Sends the desktop notification and plays the sound. */
   ring?: (bell: Bell) => void;
+  /** Opens a file in its default app. */
+  openFile?: (file: string) => void;
   /** The clock. Tests replace it. */
   now?: () => Date;
   /** How often the clock is checked, in milliseconds. */
@@ -38,7 +47,11 @@ interface RoutineMode {
   log: string[];
 }
 
-type Mode = { name: 'waiting' } | { name: 'bell'; at: Date; selected: number } | RoutineMode;
+type Mode =
+  | { name: 'waiting' }
+  | { name: 'bell'; at: Date; selected: number }
+  | RoutineMode
+  | { name: 'log'; at: Date };
 
 /** How many history lines stay on screen. */
 const FEED_LINES = 12;
@@ -46,9 +59,10 @@ const FEED_LINES = 12;
 const COMMANDS = [
   '/snooze 10   ring again in 10 minutes (while a bell is ringing)',
   '/skip        skip the bell that is ringing',
+  '/log         write down what you are doing',
   '/pause 60    no bells for 60 minutes',
   '/routines    list your routines',
-  '/config      show the config file and its values',
+  '/config      open the config file',
   '/today       show today\'s counts',
   '/quit        leave the app',
 ].join('\n');
@@ -64,6 +78,7 @@ export function App({
   configFile,
   historyFile,
   ring = () => {},
+  openFile = () => {},
   now = () => new Date(),
   tickMs = 5000,
 }: AppProps) {
@@ -72,6 +87,7 @@ export function App({
   const [mode, setMode] = useState<Mode>({ name: 'waiting' });
   const [feed, setFeed] = useState<FeedItem[]>(() => {
     try {
+      ensureHistoryFile(historyFile);
       return recordsOn(readRecords(historyFile), now()).map(
         (record): FeedItem => ({ kind: 'record', record }),
       );
@@ -84,6 +100,11 @@ export function App({
 
   // The timer and the key handler must always see the newest engine state.
   const engineRef = useRef(engine);
+  // The timer must see the newest mode too: a bell waits while a log is being written.
+  const modeRef = useRef(mode);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
   const updateEngine = (next: EngineState) => {
     engineRef.current = next;
     setEngine(next);
@@ -93,6 +114,7 @@ export function App({
     const timer = setInterval(() => {
       const current = now();
       setTime(current.getTime());
+      if (modeRef.current.name === 'log') return;
       const result = tick(engineRef.current, current, config);
       if (result.state !== engineRef.current) updateEngine(result.state);
       if (result.ring) {
@@ -109,6 +131,8 @@ export function App({
     // The props do not change while the app runs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const todayRecords = feed.flatMap((item) => (item.kind === 'record' ? [item.record] : []));
 
   const say = (text: string) => setFeed((items) => [...items, { kind: 'note', text }]);
 
@@ -154,6 +178,12 @@ export function App({
     setMode({ name: 'waiting' });
   };
 
+  const saveLog = (at: Date, text: string) => {
+    setMode({ name: 'waiting' });
+    if (text === '') return say('Nothing was written, so the log was not saved.');
+    save({ time: toLocalIso(at), response: 'done', routine: 'Log', tasksDone: 1, tasksTotal: 1, log: text });
+  };
+
   const pickRoutine = (at: Date, index: number) => {
     const routine = config.routines[index];
     if (!routine) return;
@@ -170,10 +200,8 @@ export function App({
   const runCommand = (line: string) => {
     const text = line.trim();
     if (text === '') return;
-    if (!text.startsWith('/')) {
-      say('Type / for commands, for example /today or /quit.');
-      return;
-    }
+    // Text without a slash is a log, like /log.
+    if (!text.startsWith('/')) return saveLog(now(), text);
     const [name = '', arg] = text.slice(1).split(/\s+/);
     switch (name.toLowerCase()) {
       case 'snooze': {
@@ -194,6 +222,9 @@ export function App({
         updateEngine(next);
         return say(`Paused for ${minutes} min. Next bell ${hhmm(new Date(upcoming(next)))}.`);
       }
+      case 'log':
+        if (mode.name === 'bell') return say('Answer the bell first, then use /log.');
+        return setMode({ name: 'log', at: now() });
       case 'routines':
         return say(
           config.routines
@@ -201,15 +232,8 @@ export function App({
             .join('\n'),
         );
       case 'config':
-        return say(
-          [
-            `config   ${configFile}`,
-            `history  ${historyFile}`,
-            `schedule ${describeSchedule(config)}`,
-            `snooze   ${config.snoozeMinutes} min`,
-            `sound    ${config.sound}`,
-          ].join('\n'),
-        );
+        openFile(configFile);
+        return say(`Opened ${configFile}\nChanges take effect after a restart.`);
       case 'today':
         return say(`today: ${countsLine(todayRecords)}`);
       case 'help':
@@ -286,9 +310,9 @@ export function App({
     if (key.escape) return setInput('');
     if (key.backspace || key.delete) return setInput((text) => text.slice(0, -1));
     if (char && !key.ctrl && !key.meta) return setInput((text) => text + char);
-  });
+    // The log screen reads the keys itself.
+  }, { isActive: mode.name !== 'log' });
 
-  const todayRecords = feed.flatMap((item) => (item.kind === 'record' ? [item.record] : []));
   const visible = feed.slice(-FEED_LINES);
   const next = upcoming(engine);
   const status =
@@ -336,7 +360,14 @@ export function App({
           log={mode.log}
         />
       )}
-      {mode.name !== 'routine' && (
+      {mode.name === 'log' && (
+        <LogEditor
+          at={mode.at}
+          onSave={(text) => saveLog(mode.at, text)}
+          onCancel={() => setMode({ name: 'waiting' })}
+        />
+      )}
+      {mode.name !== 'routine' && mode.name !== 'log' && (
         <>
           <Text> {status}</Text>
           <Box justifyContent="space-between">

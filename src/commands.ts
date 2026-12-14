@@ -31,12 +31,27 @@ Usage
 
 "mindful" is a shorter name for the same command.`;
 
+/**
+ * A file-system error (one with a code such as EACCES) becomes a message and exit code 1.
+ * Any other error is a bug, so it is thrown on.
+ */
+function fileProblem(what: string, error: unknown): Result {
+  if (error instanceof Error && typeof (error as NodeJS.ErrnoException).code === 'string') {
+    return { code: 1, out: `${what}: ${error.message}` };
+  }
+  throw error;
+}
+
 export function initCommand(configFile: string): Result {
   if (fs.existsSync(configFile)) {
     return { code: 1, out: `A config already exists at ${configFile}. It was not changed.` };
   }
-  fs.mkdirSync(path.dirname(configFile), { recursive: true });
-  fs.writeFileSync(configFile, SAMPLE_CONFIG, 'utf8');
+  try {
+    fs.mkdirSync(path.dirname(configFile), { recursive: true });
+    fs.writeFileSync(configFile, SAMPLE_CONFIG, 'utf8');
+  } catch (error) {
+    return fileProblem(`Could not create the config at ${configFile}`, error);
+  }
   return {
     code: 0,
     out: `Created ${configFile} with two example routines.\nEdit it, then run "mindfulness-cli".`,
@@ -55,12 +70,21 @@ export function summarizeCommand(
       out: `Cannot read the date "${dayText}". Use today, yesterday, YYMMDD or YYYY-MM-DD.`,
     };
   }
-  return { code: 0, out: summaryText(day, recordsOn(readRecords(historyFile), day)) };
+  try {
+    return { code: 0, out: summaryText(day, recordsOn(readRecords(historyFile), day)) };
+  } catch (error) {
+    return fileProblem(`Could not read the history file ${historyFile}`, error);
+  }
 }
 
 export function autostartCommand(action: string | undefined, context: AutostartContext): Result {
   if (action === 'on') {
-    const files = enableAutostart(context);
+    let files: string[];
+    try {
+      files = enableAutostart(context);
+    } catch (error) {
+      return fileProblem('Could not turn start on login on', error);
+    }
     return {
       code: 0,
       out: `Start on login is on. The app opens in a terminal window when you log in.\n${files
@@ -69,7 +93,12 @@ export function autostartCommand(action: string | undefined, context: AutostartC
     };
   }
   if (action === 'off') {
-    const removed = disableAutostart(context);
+    let removed: string[];
+    try {
+      removed = disableAutostart(context);
+    } catch (error) {
+      return fileProblem('Could not turn start on login off', error);
+    }
     return {
       code: 0,
       out:

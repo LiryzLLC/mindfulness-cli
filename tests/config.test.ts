@@ -49,7 +49,7 @@ describe('parseConfig', () => {
     expect(config.activeHours).toEqual({ start: 540, end: 1440 });
   });
 
-  it('T8: reads sound off, also when YAML turns it into false', () => {
+  it('reads sound off, also when YAML turns it into false', () => {
     expect(parseConfig(`sound: off\n${ROUTINES}`).sound).toBe('off');
     expect(parseConfig(`sound: false\n${ROUTINES}`).sound).toBe('off');
   });
@@ -80,13 +80,13 @@ describe('parseConfig', () => {
 });
 
 describe('loadConfig', () => {
-  it('T10: says how to create a config when there is none', () => {
+  it('says how to create a config when there is none', () => {
     const file = path.join(os.tmpdir(), `mindfulness-missing-${process.pid}`, 'config.yaml');
     expect(() => loadConfig(file)).toThrow(ConfigMissingError);
     expect(() => loadConfig(file)).toThrow('mindfulness-cli init');
   });
 
-  it('T10: names the file when the config is broken', () => {
+  it('names the file when the config is broken', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mindfulness-config-'));
     const file = path.join(dir, 'config.yaml');
     fs.writeFileSync(file, 'routines: nothing\n');

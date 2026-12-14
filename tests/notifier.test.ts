@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ringBell, soundPlan, type NotifierDeps } from '../src/notifier.js';
+import { openCommand, openFile, ringBell, soundPlan, type NotifierDeps } from '../src/notifier.js';
 
 function fakeDeps(platform: NodeJS.Platform) {
   const calls: string[] = [];
@@ -15,7 +15,7 @@ function fakeDeps(platform: NodeJS.Platform) {
 const bell = { title: 'mindfulness-cli', message: 'Time to check in.' };
 
 describe('soundPlan', () => {
-  it('T8: plays nothing when the sound is off', () => {
+  it('plays nothing when the sound is off', () => {
     for (const platform of ['darwin', 'win32', 'linux'] as const) {
       expect(soundPlan('off', platform)).toEqual({
         notificationSound: false,
@@ -55,7 +55,7 @@ describe('soundPlan', () => {
 });
 
 describe('ringBell', () => {
-  it('T8: sends a silent notification when the sound is off', () => {
+  it('sends a silent notification when the sound is off', () => {
     const { calls, deps } = fakeDeps('darwin');
     ringBell({ ...bell, sound: 'off' }, deps);
     expect(calls).toEqual(['notify sound=false']);
@@ -74,5 +74,24 @@ describe('ringBell', () => {
     };
     expect(() => ringBell({ ...bell, sound: 'default' }, deps)).not.toThrow();
     expect(calls).toEqual(['terminal bell']);
+  });
+});
+
+describe('openFile', () => {
+  it('opens the file with the program of each operating system', () => {
+    expect(openCommand('/home/sam/config.yaml', 'darwin')).toEqual({ file: 'open', args: ['/home/sam/config.yaml'] });
+    expect(openCommand('C:\\config.yaml', 'win32')).toEqual({ file: 'cmd', args: ['/c', 'start', '', 'C:\\config.yaml'] });
+    expect(openCommand('/home/sam/config.yaml', 'linux')).toEqual({ file: 'xdg-open', args: ['/home/sam/config.yaml'] });
+  });
+
+  it('runs the opener, and keeps going when it fails', () => {
+    const { calls, deps } = fakeDeps('linux');
+    openFile('/home/sam/config.yaml', deps);
+    expect(calls).toEqual(['run xdg-open /home/sam/config.yaml']);
+
+    deps.run = () => {
+      throw new Error('no xdg-open');
+    };
+    expect(() => openFile('/home/sam/config.yaml', deps)).not.toThrow();
   });
 });
