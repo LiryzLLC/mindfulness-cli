@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Hooks: your own commands that run when the bell rings, or when you finish, skip or snooze it. Set them under `hooks` in the config file.
+
 ## [0.1.0] - 2026-12-14
 
 The first release. The requirements are in #1.

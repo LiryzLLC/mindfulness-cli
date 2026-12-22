@@ -54,6 +54,26 @@ describe('parseConfig', () => {
     expect(parseConfig(`sound: false\n${ROUTINES}`).sound).toBe('off');
   });
 
+  it('has no hooks unless the config sets them', () => {
+    expect(parseConfig(SAMPLE_CONFIG).hooks).toEqual({});
+    expect(parseConfig(ROUTINES).hooks).toEqual({});
+    expect(parseConfig(`hooks:\n${ROUTINES}`).hooks).toEqual({});
+  });
+
+  it('reads one command for each event', () => {
+    const config = parseConfig(`hooks:\n  bell: say "Time to check in"\n  skipped:\n${ROUTINES}`);
+    expect(config.hooks).toEqual({ bell: 'say "Time to check in"' });
+  });
+
+  it('reads the hooks of the sample config once their "# " is removed', () => {
+    const start = SAMPLE_CONFIG.indexOf('# hooks:');
+    const text = SAMPLE_CONFIG.slice(0, start) + SAMPLE_CONFIG.slice(start).replace(/^# /gm, '');
+    expect(parseConfig(text).hooks).toEqual({
+      bell: 'say "Time to check in"',
+      done: 'echo "$MINDFUL_TIME $MINDFUL_ROUTINE" >> ~/routines.txt',
+    });
+  });
+
   it.each([
     ['', 'The file is empty.'],
     ['routines: [', 'not valid YAML'],
@@ -63,6 +83,9 @@ describe('parseConfig', () => {
     [`schedule:\n  at: [75]\n${ROUTINES}`, 'schedule.at'],
     [`active_hours:\n  start: nine\n  end: "23:00"\n${ROUTINES}`, 'active_hours.start'],
     [`snooze_minutes: 0\n${ROUTINES}`, 'snooze_minutes'],
+    [`hooks: say hello\n${ROUTINES}`, 'hooks must list events'],
+    [`hooks:\n  bel: say hello\n${ROUTINES}`, 'hooks.bel is not an event'],
+    [`hooks:\n  bell: [say, hello]\n${ROUTINES}`, 'hooks.bell must be one command'],
     ['routines:\n  - name: Reset\n', 'needs at least one task'],
     ['routines:\n  - tasks: [a]\n', 'needs a name'],
     [

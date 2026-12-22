@@ -24,6 +24,10 @@ routines:
     tasks:
       - 10 push-ups
       - 10 sit-ups
+hooks:
+  bell: bell-command
+  done: done-command
+  skipped: skipped-command
 `);
 
 const ENTER = '\r';
@@ -47,6 +51,7 @@ function start(hours: number, minutes: number, seconds = 0) {
   let clock = new Date(2026, 11, 8, hours, minutes, seconds);
   const rings: Bell[] = [];
   const opened: string[] = [];
+  const hooks: Array<{ command: string; env: Record<string, string>; fail: (reason: string) => void }> = [];
   const app = render(
     <App
       config={config}
@@ -54,6 +59,7 @@ function start(hours: number, minutes: number, seconds = 0) {
       historyFile={historyFile}
       ring={(bell) => rings.push(bell)}
       openFile={(file) => opened.push(file)}
+      runHook={(command, env, fail) => hooks.push({ command, env, fail })}
       now={() => clock}
       tickMs={10}
     />,
@@ -62,6 +68,7 @@ function start(hours: number, minutes: number, seconds = 0) {
   return {
     rings,
     opened,
+    hooks,
     configFile: path.join(dir, 'config.yaml'),
     historyFile,
     frame: () => app.lastFrame() ?? '',
@@ -231,6 +238,61 @@ describe('App', () => {
     await app.press(ENTER);
     expect(app.opened).toEqual([app.configFile]);
     expect(app.frame()).toContain('Changes take effect after a restart.');
+  });
+
+  it('runs the bell hook, then the done hook with what was done', async () => {
+    const app = start(10, 59, 30);
+    await app.setClock(11, 0);
+    expect(app.hooks.map((hook) => hook.command)).toEqual(['bell-command']);
+    expect(app.hooks[0]?.env).toEqual({
+      MINDFUL_EVENT: 'bell',
+      MINDFUL_TIME: expect.stringContaining('2026-12-08T11:00:00'),
+    });
+
+    await app.press(ENTER);
+    await app.press(' ');
+    await app.press('reading mail');
+    await app.press(ENTER);
+    expect(app.hooks.map((hook) => hook.command)).toEqual(['bell-command', 'done-command']);
+    expect(app.hooks[1]?.env).toMatchObject({
+      MINDFUL_EVENT: 'done',
+      MINDFUL_ROUTINE: 'Reset',
+      MINDFUL_TASKS_DONE: '2',
+      MINDFUL_TASKS_TOTAL: '2',
+      MINDFUL_LOG: 'reading mail',
+    });
+  });
+
+  it('runs the skipped hook, and nothing for an event without a hook', async () => {
+    const app = start(10, 59, 30);
+    await app.setClock(11, 0);
+    await app.press('s');
+    await app.setClock(11, 5, 1);
+    await app.press('x');
+    expect(app.hooks.map((hook) => hook.command)).toEqual([
+      'bell-command',
+      'bell-command',
+      'skipped-command',
+    ]);
+  });
+
+  it('runs no hook for a log, because no bell was answered', async () => {
+    const app = start(10, 48);
+    await app.press('reading mail');
+    await app.press(ENTER);
+    expect(readRecords(app.historyFile)).toMatchObject([{ response: 'done', routine: 'Log' }]);
+    expect(app.hooks).toEqual([]);
+  });
+
+  it('says once that a hook failed, and the bell still works', async () => {
+    const app = start(10, 59, 30);
+    await app.setClock(11, 0);
+    app.hooks[0]?.fail('exit code 127');
+    app.hooks[0]?.fail('exit code 127');
+    await wait();
+    expect(app.frame().split('The "bell" hook failed (exit code 127).')).toHaveLength(2);
+    await app.press('x');
+    expect(readRecords(app.historyFile)).toMatchObject([{ response: 'skipped' }]);
   });
 
   it('creates an empty history file when it starts', async () => {

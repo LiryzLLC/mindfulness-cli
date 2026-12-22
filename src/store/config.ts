@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { hasBell } from '../scheduler.js';
-import type { ActiveHours, Config, Routine, Schedule, Task } from '../types.js';
+import type { ActiveHours, Config, HookEvent, Routine, Schedule, Task } from '../types.js';
 
 export class ConfigError extends Error {
   override name = 'ConfigError';
@@ -45,7 +45,19 @@ routines:
     tasks:
       - 10 push-ups
       - 10 sit-ups
+
+# Hooks (optional): your own commands, run when something happens.
+#   bell       the bell rings
+#   done       you finish a routine
+#   skipped    you skip a bell
+#   snoozed    you snooze a bell
+# To use them, remove the "# " in front of "hooks:" and of the lines you want.
+# hooks:
+#   bell: say "Time to check in"
+#   done: echo "$MINDFUL_TIME $MINDFUL_ROUTINE" >> ~/routines.txt
 `;
+
+const HOOK_EVENTS: readonly HookEvent[] = ['bell', 'done', 'skipped', 'snoozed'];
 
 function fail(message: string): never {
   throw new ConfigError(message);
@@ -147,6 +159,22 @@ function parseRoutines(value: unknown): Routine[] {
   });
 }
 
+function parseHooks(value: unknown): Config['hooks'] {
+  if (value === undefined || value === null) return {};
+  if (!isRecord(value)) fail('hooks must list events, for example "bell: say hello".');
+  const hooks: Config['hooks'] = {};
+  for (const [name, command] of Object.entries(value)) {
+    const event = HOOK_EVENTS.find((known) => known === name);
+    if (!event) fail(`hooks.${name} is not an event. Use bell, done, skipped or snoozed.`);
+    if (command === null) continue;
+    if (typeof command !== 'string' || command.trim() === '') {
+      fail(`hooks.${name} must be one command, written as text.`);
+    }
+    hooks[event] = command.trim();
+  }
+  return hooks;
+}
+
 /** Reads the text of a config file. Throws ConfigError with a message for the user. */
 export function parseConfig(text: string): Config {
   let data: unknown;
@@ -164,6 +192,7 @@ export function parseConfig(text: string): Config {
     snoozeMinutes: parseSnooze(data['snooze_minutes']),
     sound: parseSound(data['sound']),
     routines: parseRoutines(data['routines']),
+    hooks: parseHooks(data['hooks']),
   };
   if (!hasBell(config)) {
     fail('The schedule never falls inside the active hours, so no bell would ring.');
