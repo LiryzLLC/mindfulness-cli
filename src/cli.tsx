@@ -4,6 +4,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { render } from 'ink';
 import { HELP, autostartCommand, initCommand, summarizeCommand, type Result } from './commands.js';
+import { runHook } from './hooks.js';
 import { openFile, ringBell } from './notifier.js';
 import { appHome, configFile, historyFile } from './paths.js';
 import { ConfigError, loadConfig } from './store/config.js';
@@ -37,6 +38,7 @@ async function runApp(): Promise<void> {
       historyFile={historyFile()}
       ring={ringBell}
       openFile={openFile}
+      runHook={runHook}
     />,
   );
   await app.waitUntilExit();

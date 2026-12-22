@@ -42,6 +42,38 @@ npm install -g mindfulness-cli
 
 The history is saved in `~/.mindfulness-cli/history.jsonl`. Set `MINDFULNESS_CLI_HOME` to keep both files in another folder.
 
+## Hooks
+
+A hook is a command of your own that runs when something happens in the app. Add `hooks` to `config.yaml`, with one command for each event you want, and restart the app:
+
+```yaml
+hooks:
+  bell: say "Time to check in"
+  done: echo "$MINDFUL_TIME $MINDFUL_ROUTINE" >> ~/routines.txt
+```
+
+| Event | When it runs |
+|---|---|
+| `bell` | The bell rings. |
+| `done` | You finish a routine. |
+| `skipped` | You skip a bell. |
+| `snoozed` | You snooze a bell. |
+
+The command can read these environment variables:
+
+| Variable | What it holds | Set for |
+|---|---|---|
+| `MINDFUL_EVENT` | The event, for example `done` | every event |
+| `MINDFUL_TIME` | When the bell rang, for example `2026-12-08T11:30:00+09:00` | every event |
+| `MINDFUL_ROUTINE` | The name of the routine | `done` |
+| `MINDFUL_TASKS_DONE`, `MINDFUL_TASKS_TOTAL` | How many tasks you ticked, and how many there are | `done` |
+| `MINDFUL_LOG` | The text you typed, if any | `done` |
+| `MINDFUL_SNOOZE_MINUTES` | How long the snooze is | `snoozed` |
+
+- Commands run in `sh` on macOS and Linux, and in `cmd` on Windows, where a variable is written `%MINDFUL_ROUTINE%`.
+- The app does not wait for a hook and does not show its output. If a hook fails, the app says so once and keeps running.
+- For anything longer than one line, put it in a script and use the path of the script as the command.
+
 ## Run it from source
 
 ```bash

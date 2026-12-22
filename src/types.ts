@@ -24,6 +24,9 @@ export interface Routine {
   tasks: Task[];
 }
 
+/** Something that can run a command of the user. */
+export type HookEvent = 'bell' | BellResponse;
+
 export interface Config {
   schedule: Schedule;
   activeHours: ActiveHours;
@@ -31,6 +34,8 @@ export interface Config {
   /** "default", "off", the name of a system sound, or the path of a sound file. */
   sound: string;
   routines: Routine[];
+  /** The shell command for each event that has one. */
+  hooks: Partial<Record<HookEvent, string>>;
 }
 
 export type BellResponse = 'done' | 'skipped' | 'snoozed';

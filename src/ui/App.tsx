@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
 import { countdown, countsLine, describeSchedule, hhmm, recordLine } from '../format.js';
+import { hookEnv } from '../hooks.js';
 import type { Bell } from '../notifier.js';
 import {
   pause,
@@ -18,7 +19,7 @@ import {
   recordsOn,
   toLocalIso,
 } from '../store/history.js';
-import type { BellRecord, Config, Routine } from '../types.js';
+import type { BellRecord, Config, HookEvent, Routine } from '../types.js';
 import { BellCard, RoutineCard, WIDTH } from './cards.js';
 import { LogEditor } from './LogEditor.js';
 
@@ -30,6 +31,8 @@ export interface AppProps {
   ring?: (bell: Bell) => void;
   /** Opens a file in its default app. */
   openFile?: (file: string) => void;
+  /** Runs a hook command. It must not wait for the command or throw. */
+  runHook?: (command: string, env: Record<string, string>, onFail: (reason: string) => void) => void;
   /** The clock. Tests replace it. */
   now?: () => Date;
   /** How often the clock is checked, in milliseconds. */
@@ -79,6 +82,7 @@ export function App({
   historyFile,
   ring = () => {},
   openFile = () => {},
+  runHook = () => {},
   now = () => new Date(),
   tickMs = 5000,
 }: AppProps) {
@@ -110,6 +114,20 @@ export function App({
     setEngine(next);
   };
 
+  const say = (text: string) => setFeed((items) => [...items, { kind: 'note', text }]);
+
+  // A hook that keeps failing is reported once, so that it does not fill the screen.
+  const failedHooks = useRef(new Set<HookEvent>());
+  const fireHook = (event: HookEvent, details: Omit<BellRecord, 'response'>) => {
+    const command = config.hooks[event];
+    if (command === undefined) return;
+    runHook(command, hookEnv(event, details), (reason) => {
+      if (failedHooks.current.has(event)) return;
+      failedHooks.current.add(event);
+      say(`The "${event}" hook failed (${reason}). Try its command in a terminal.`);
+    });
+  };
+
   useEffect(() => {
     const timer = setInterval(() => {
       const current = now();
@@ -125,6 +143,7 @@ export function App({
           message: 'Time to check in. Pick a routine.',
           sound: config.sound,
         });
+        fireHook('bell', { time: toLocalIso(current) });
       }
     }, tickMs);
     return () => clearInterval(timer);
@@ -133,8 +152,6 @@ export function App({
   }, []);
 
   const todayRecords = feed.flatMap((item) => (item.kind === 'record' ? [item.record] : []));
-
-  const say = (text: string) => setFeed((items) => [...items, { kind: 'note', text }]);
 
   const save = (record: BellRecord) => {
     try {
@@ -145,14 +162,20 @@ export function App({
     setFeed((items) => [...items, { kind: 'record', record }]);
   };
 
+  /** Saves the answer to a bell and runs its hook. */
+  const answer = (record: BellRecord) => {
+    save(record);
+    fireHook(record.response, record);
+  };
+
   const skipBell = (at: Date) => {
-    save({ time: toLocalIso(at), response: 'skipped' });
+    answer({ time: toLocalIso(at), response: 'skipped' });
     updateEngine(resolve(engineRef.current, now(), config));
     setMode({ name: 'waiting' });
   };
 
   const snoozeBell = (at: Date, minutes: number) => {
-    save({ time: toLocalIso(at), response: 'snoozed', snoozeMinutes: minutes });
+    answer({ time: toLocalIso(at), response: 'snoozed', snoozeMinutes: minutes });
     updateEngine(snooze(engineRef.current, now(), minutes, config));
     setMode({ name: 'waiting' });
   };
@@ -166,7 +189,7 @@ export function App({
       task.log ? answers[index] !== '' : current.done[index] === true,
     ).length;
     const log = answers.filter((answer) => answer !== '').join(' / ');
-    save({
+    answer({
       time: toLocalIso(current.at),
       response: 'done',
       routine: routine.name,
